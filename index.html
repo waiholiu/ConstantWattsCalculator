@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Electricity Cost Calculator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configure Tailwind to use Inter font -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'primary-blue': '#10b981', // Emerald green
+                        'secondary-gray': '#f3f4f6',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Apply smooth transitions to interactive elements */
+        .btn-primary {
+            transition: all 0.2s ease-in-out;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.4);
+        }
+        .input-field {
+            transition: border-color 0.2s;
+        }
+        .input-field:focus {
+            border-color: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+        }
+        /* Style for the new reset button */
+        .btn-reset {
+            transition: all 0.2s ease-in-out;
+        }
+        .btn-reset:hover {
+            background-color: #e5e7eb; /* Gray-200 on hover */
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4 font-sans">
+
+    <!-- Main Calculator Container -->
+    <div class="w-full max-w-lg bg-white p-6 md:p-8 rounded-xl shadow-2xl">
+        <h1 class="text-3xl font-extrabold text-gray-800 mb-2 text-center">Power Cost Analyzer</h1>
+        <p class="text-sm text-gray-500 mb-6 text-center">Calculate the running cost for a constantly-on device.</p>
+
+        <!-- Input Section -->
+        <div class="space-y-4 mb-4">
+            <!-- Wattage Input -->
+            <div>
+                <label for="wattage" class="block text-sm font-medium text-gray-700">Device Wattage (W)</label>
+                <!-- Added oninput listener -->
+                <input type="number" id="wattage" value="5" placeholder="e.g., 100 for a TV"
+                       class="input-field mt-1 p-3 block w-full border-gray-300 rounded-lg shadow-sm focus:ring-primary-blue focus:border-primary-blue transition"
+                       oninput="calculateCosts()">
+            </div>
+
+            <!-- Cost per kWh Input -->
+            <div>
+                <label for="kwhCost" class="block text-sm font-medium text-gray-700">Cost per kWh (e.g., 0.15)</label>
+                <div class="relative mt-1 rounded-lg shadow-sm">
+                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                        <span class="text-gray-500 sm:text-sm">$</span>
+                    </div>
+                    <!-- Added oninput listener -->
+                    <input type="number" id="kwhCost" value="0.211" placeholder="e.g., 0.15"
+                           class="input-field p-3 block w-full pl-7 pr-12 border-gray-300 rounded-lg focus:ring-primary-blue focus:border-primary-blue transition"
+                           oninput="calculateCosts()">
+                </div>
+                <p class="mt-1 text-xs text-gray-500">Please input the rate as a decimal (e.g., 15 cents = 0.15)</p>
+            </div>
+        </div>
+        
+        <!-- New Reset Button -->
+        <button onclick="resetForm()" class="btn-reset w-full bg-gray-100 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-gray-300 shadow-sm transition">
+            Reset Values
+        </button>
+
+        <!-- Result Section -->
+        <div id="results" class="mt-8 border-t border-gray-200 pt-6 space-y-4">
+            <h2 class="text-xl font-bold text-gray-800 text-center mb-4">Continuous Running Cost Estimates</h2>
+            <!-- Cost breakdown list -->
+            <dl class="space-y-3">
+                <div class="flex justify-between border-b border-gray-100 pb-2">
+                    <dt class="text-gray-500">Cost per Hour</dt>
+                    <dd id="costPerHour" class="font-semibold text-lg text-gray-800"></dd>
+                </div>
+                <div class="flex justify-between border-b border-gray-100 pb-2">
+                    <dt class="text-gray-500">Cost per Day (24 Hours)</dt>
+                    <dd id="costPerDay" class="font-semibold text-lg text-gray-800"></dd>
+                </div>
+                <div class="flex justify-between border-b border-gray-100 pb-2">
+                    <dt class="text-gray-500">Cost per Week</dt>
+                    <dd id="costPerWeek" class="font-semibold text-lg text-gray-800"></dd>
+                </div>
+                <div class="flex justify-between border-b border-gray-100 pb-2">
+                    <dt class="text-gray-500">Cost per Month (30.44 Days)</dt>
+                    <dd id="costPerMonth" class="font-bold text-xl text-primary-blue"></dd>
+                </div>
+                <div class="flex justify-between border-b border-gray-100 pb-2">
+                    <dt class="text-gray-500">Cost per Quarter (91.31 Days)</dt>
+                    <dd id="costPerQuarter" class="font-bold text-xl text-primary-blue"></dd>
+                </div>
+                <div class="flex justify-between">
+                    <dt class="text-gray-500">Cost per Year (365.25 Days)</dt>
+                    <dd id="costPerYear" class="font-extrabold text-2xl text-primary-blue"></dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+
+    <script>
+        // Use an average of 365.25 days per year to account for leap years
+        const DAYS_PER_YEAR = 365.25;
+        const DAYS_PER_MONTH = DAYS_PER_YEAR / 12; // ~30.44 days
+        const DAYS_PER_QUARTER = DAYS_PER_YEAR / 4; // ~91.31 days
+        
+        // Define default values for resetting
+        const DEFAULT_WATTAGE = '5';
+        const DEFAULT_KWH_COST = '0.211';
+
+        /**
+         * Formats a number as currency (USD for generic purpose).
+         * @param {number} amount - The numeric value to format.
+         * @returns {string} The formatted currency string.
+         */
+        function formatCurrency(amount) {
+            // Using 'en-US' locale for generic dollar formatting
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: 'USD',
+                minimumFractionDigits: 2,
+                maximumFractionDigits: amount > 1000 ? 0 : 2 // Hide cents for very large numbers
+            }).format(amount);
+        }
+
+        /**
+         * Clears all previous results.
+         */
+        function clearResults() {
+            document.getElementById('costPerHour').textContent = '';
+            document.getElementById('costPerDay').textContent = '';
+            document.getElementById('costPerWeek').textContent = '';
+            document.getElementById('costPerMonth').textContent = '';
+            document.getElementById('costPerQuarter').textContent = '';
+            document.getElementById('costPerYear').textContent = '';
+        }
+
+        /**
+         * Resets the input fields to their default values and recalculates costs.
+         */
+        function resetForm() {
+            document.getElementById('wattage').value = DEFAULT_WATTAGE;
+            document.getElementById('kwhCost').value = DEFAULT_KWH_COST;
+            calculateCosts(); // Recalculate with default values
+        }
+
+        /**
+         * Calculates and displays the running costs.
+         */
+        function calculateCosts() {
+            // 1. Get Inputs and Validate
+            const wattageInput = document.getElementById('wattage');
+            const kwhCostInput = document.getElementById('kwhCost');
+
+            const W = parseFloat(wattageInput.value);
+            const Rate = parseFloat(kwhCostInput.value);
+
+            // Simple validation to ensure positive numbers are entered
+            if (isNaN(W) || W <= 0) {
+                console.error('Please enter a valid, positive Wattage.');
+                clearResults();
+                return;
+            }
+            if (isNaN(Rate) || Rate < 0) {
+                console.error('Please enter a valid, non-negative Cost per kWh.');
+                clearResults();
+                return;
+            }
+            
+            // 2. Core Calculation
+            // Kilowatt-hours per hour (kW)
+            const kW = W / 1000;
+            
+            // Cost per hour ($)
+            const costPerHour = kW * Rate;
+            
+            // 3. Calculate all time periods based on continuous (24/7) usage
+            
+            // Daily cost: (kW * Rate) * 24 hours
+            const costPerDay = costPerHour * 24;
+            
+            // Weekly cost: Daily cost * 7 days
+            const costPerWeek = costPerDay * 7;
+            
+            // Monthly cost: Daily cost * (365.25 / 12) days
+            const costPerMonth = costPerDay * DAYS_PER_MONTH;
+            
+            // Quarterly cost: Daily cost * (365.25 / 4) days
+            const costPerQuarter = costPerDay * DAYS_PER_QUARTER;
+            
+            // Annual cost: Daily cost * 365.25 days
+            const costPerYear = costPerDay * DAYS_PER_YEAR;
+
+            // 4. Display Results
+            document.getElementById('costPerHour').textContent = formatCurrency(costPerHour);
+            document.getElementById('costPerDay').textContent = formatCurrency(costPerDay);
+            document.getElementById('costPerWeek').textContent = formatCurrency(costPerWeek);
+            document.getElementById('costPerMonth').textContent = formatCurrency(costPerMonth);
+            document.getElementById('costPerQuarter').textContent = formatCurrency(costPerQuarter);
+            document.getElementById('costPerYear').textContent = formatCurrency(costPerYear);
+        }
+        
+        // Run calculation on load with default values
+        window.onload = calculateCosts;
+    </script>
+</body>
+</html>
